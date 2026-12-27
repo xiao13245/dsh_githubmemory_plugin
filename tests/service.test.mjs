@@ -874,6 +874,100 @@ test('stored GitHub accounts are selected without invoking the interactive accou
   assert.equal(pickGitHubCredentialAccount(['alice', 'bob'], 'Bob'), 'bob')
   assert.equal(pickGitHubCredentialAccount(['alice'], 'some-org'), 'alice')
   assert.equal(pickGitHubCredentialAccount(['alice', 'bob'], 'some-org'), null)
-  assert.equal(pickGitHubCredentialAccount([], 'octocat'), null)
-  assert.equal(pickGitHubCredentialAccount(['not a username', 'octocat', 'octocat'], 'other'), 'octocat')
+  assert.equal(pickGitHubCredentialAccount([], 'bob'), null)
+  assert.equal(pickGitHubCredentialAccount(['not a username', 'bob', 'bob'], 'other'), 'bob')
+})
+
+test('root mapping writes files at the repository root, updates in place, and reports skipped paths without a prefix', async (t) => {
+  const root = await makeTempDir(t, 'lfb-test-root-snapshot-')
+  const remote = await makeBare(root)
+  const service = setupService(root, { maxFileSize: 32 })
+  const source = await makeSource(root, 'project-root')
+  await writeFiles(source, {
+    'README.md': '# Project\n',
+    'docs/guide.md': 'guide\n',
+    'assets/logo.bin': Buffer.alloc(8, 1),
+    '.git/config': 'must not travel\n',
+    '.vs/state.bin': Buffer.alloc(8, 2),
+    'assets/huge.bin': Buffer.alloc(48, 3),
+  })
+  const other = await makeSource(root, 'another-source')
+  await writeFiles(other, { 'other.txt': 'other\n' })
+
+  let state = await service.addRepo({ url: remote.url })
+  const repoId = state.repos[0].id
+  state = await service.addFolder({ repoId, path: source, root: true })
+  const folder = state.repos[0].folders[0]
+  assert.equal(folder.root, true)
+  assert.equal(folder.target, '')
+  await assert.rejects(service.addFolder({ repoId, path: other }), /正在使用根目录映射/)
+
+  const first = await service.backupRepo({ repoId })
+  assert.equal(first.status, 'pushed')
+  assert.equal(first.sha, remoteHead(remote.bare))
+  assert.deepEqual(treeNames(remote.bare), ['README.md', 'assets/logo.bin', 'docs/guide.md'])
+  assert.equal(git(['--git-dir', remote.bare, 'cat-file', '-p', 'main:README.md']), '# Project\n')
+  assert.deepEqual(first.skipped.map(item => ({ path: item.path, size: item.size })), [{ path: 'assets/huge.bin', size: 48 }])
+  assert.ok(first.skipped.every(item => !item.path.startsWith('/') && !item.path.startsWith('\\')))
+  assert.deepEqual(await fs.readdir(path.join(root, 'temp-clones')), [])
+
+  await fs.rm(path.join(source, 'docs', 'guide.md'))
+  await writeFiles(source, {
+    'README.md': '# Updated\n',
+    'docs/new.md': 'new\n',
+    'assets/huge.bin': Buffer.alloc(48, 9),
+  })
+  const second = await service.backupRepo({ repoId })
+  assert.equal(second.status, 'pushed')
+  assert.deepEqual(treeNames(remote.bare), ['README.md', 'assets/logo.bin', 'docs/new.md'])
+  assert.equal(git(['--git-dir', remote.bare, 'cat-file', '-p', 'main:README.md']), '# Updated\n')
+  assert.deepEqual(second.skipped.map(item => item.path), ['assets/huge.bin'])
+  assert.equal(commitCount(remote.bare), 2)
+  assert.equal(await fs.readFile(path.join(source, 'README.md'), 'utf8'), '# Updated\n')
+  assert.deepEqual(await fs.readdir(path.join(root, 'temp-clones')), [])
+})
+
+test('root mode is exclusive, must be the only mapping, and can be switched after removal', async (t) => {
+  const root = await makeTempDir(t, 'lfb-test-root-exclusive-')
+  const remote = await makeBare(root)
+  const service = setupService(root)
+  const normal = await makeSource(root, 'normal-source')
+  const rootSource = await makeSource(root, 'root-source')
+  const later = await makeSource(root, 'later-source')
+  await writeFiles(normal, { 'normal.txt': 'normal\n' })
+  await writeFiles(rootSource, { 'root.txt': 'root\n' })
+  await writeFiles(later, { 'later.txt': 'later\n' })
+  let state = await service.addRepo({ url: remote.url })
+  const repoId = state.repos[0].id
+
+  state = await service.addFolder({ repoId, path: normal })
+  const normalFolder = state.repos[0].folders[0]
+  assert.equal(normalFolder.root, undefined)
+  await assert.rejects(service.addFolder({ repoId, path: rootSource, root: true }), /根目录模式只能映射一个文件夹/)
+  state = await service.removeFolder({ repoId, folderId: normalFolder.id })
+  state = await service.addFolder({ repoId, path: rootSource, root: true })
+  const rootFolder = state.repos[0].folders[0]
+  assert.equal(rootFolder.root, true)
+  assert.equal(rootFolder.target, '')
+  await assert.rejects(service.addFolder({ repoId, path: later }), /正在使用根目录映射/)
+  await assert.rejects(service.addFolder({ repoId, path: normal, root: true }), /根目录模式只能映射一个文件夹/)
+  await assert.rejects(service.addFolder({ repoId, path: rootSource, root: true }), /该文件夹已在此仓库中/)
+  state = await service.removeFolder({ repoId, folderId: rootFolder.id })
+  state = await service.addFolder({ repoId, path: later })
+  assert.equal(state.repos[0].folders.length, 1)
+  assert.equal(state.repos[0].folders[0].root, undefined)
+  assert.equal(state.repos[0].folders[0].target, 'later-source')
+
+  const stateFile = path.join(root, 'data', 'state.json')
+  const stored = JSON.parse(await fs.readFile(stateFile, 'utf8'))
+  stored.repos[0].folders.push({
+    id: 'folder-injected-root',
+    path: rootSource,
+    name: 'root-source',
+    target: '',
+    root: true,
+  })
+  await fs.writeFile(stateFile, JSON.stringify(stored), 'utf8')
+  await assert.rejects(service.backupRepo({ repoId }), /根目录模式只能包含一个文件夹/)
+  assert.deepEqual(branchNames(remote.bare), [])
 })

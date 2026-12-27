@@ -30,6 +30,7 @@ window.__ModuleLoader__.load({
       emptyNote: '公开仓库可以直接添加；私有仓库需要本机 Git 能登录你的 GitHub 账号（Git Credential Manager 或 SSH 密钥）。',
       noFolders: '还没有绑定本地文件夹。',
       folderTarget: '仓库内 /{target}/',
+      folderTargetRoot: '仓库根目录',
       repoActionsAria: '仓库操作',
       folderListAria: '本地文件夹映射',
       removeFolderAria: '移除文件夹 {name}',
@@ -53,6 +54,8 @@ window.__ModuleLoader__.load({
       choosing: '正在打开…',
       addFolderSubmit: '添加文件夹',
       addingFolder: '正在添加…',
+      syncToRoot: '同步到仓库根目录',
+      syncToRootHint: '把文件夹里的内容直接放到仓库根目录，不创建同名子文件夹；适合需要让 README 显示在仓库首页的项目仓库。根目录模式只能映射这一个文件夹，请先移除该仓库的其他映射。',
       pickFailed: '无法打开文件夹选择器：{message}',
       removeRepoTitle: '移除这个仓库？',
       removeRepoBody: '“{name}”的映射会从插件中移除。GitHub 仓库和本地文件都不会被删除。',
@@ -123,6 +126,7 @@ window.__ModuleLoader__.load({
       emptyNote: 'Public repositories work immediately. For a private repository, Git on this machine must be able to sign in to your GitHub account (Git Credential Manager or an SSH key).',
       noFolders: 'No local folders mapped yet.',
       folderTarget: 'In repo /{target}/',
+      folderTargetRoot: 'Repository root',
       repoActionsAria: 'Repository actions',
       folderListAria: 'Mapped local folders',
       removeFolderAria: 'Remove folder {name}',
@@ -146,6 +150,8 @@ window.__ModuleLoader__.load({
       choosing: 'Opening…',
       addFolderSubmit: 'Add folder',
       addingFolder: 'Adding…',
+      syncToRoot: 'Sync to repository root',
+      syncToRootHint: 'Place this folder’s contents directly at the repository root instead of inside a same-named subfolder. Useful when a project README should appear on the GitHub home page. Root mode allows only this one folder; remove other mappings from the repository first.',
       pickFailed: 'Could not open the folder picker: {message}',
       removeRepoTitle: 'Remove this repository?',
       removeRepoBody: '“{name}” will be unmapped from the plugin. Neither the GitHub repository nor any local file is deleted.',
@@ -294,6 +300,7 @@ window.__ModuleLoader__.load({
 .lfb-folderName { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 9px; font-size: 13px; font-weight: 560; line-height: 1.5; }
 .lfb-folderNameText { overflow-wrap: anywhere; }
 .lfb-target { color: var(--dsw-alias-label-secondary); font-size: 11.5px; font-weight: 400; overflow-wrap: anywhere; }
+.lfb-target.is-root { color: var(--dsw-alias-brand-primary); }
 .lfb-path { margin-top: 2px; color: var(--dsw-alias-label-secondary); font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 11.5px; line-height: 1.55; overflow-wrap: anywhere; user-select: text; }
 .lfb-folder .lfb-btn { margin-top: -2px; }
 .lfb-folderProgress { display: flex; align-items: center; gap: 8px; margin-top: 7px; }
@@ -331,6 +338,13 @@ window.__ModuleLoader__.load({
 .lfb-input::placeholder { color: var(--dsw-alias-label-secondary); opacity: 0.78; }
 .lfb-input:focus { border-color: var(--dsw-alias-brand-primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary) 24%, transparent); }
 .lfb-input:disabled { opacity: 0.6; cursor: not-allowed; }
+.lfb-check { display: flex; align-items: flex-start; gap: 9px; margin-top: 14px; color: var(--dsw-alias-label-primary); cursor: pointer; }
+.lfb-checkInput { flex: none; width: 15px; height: 15px; margin: 2px 0 0; accent-color: var(--dsw-alias-brand-primary); cursor: inherit; }
+.lfb-checkInput:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
+.lfb-checkInput:disabled { opacity: 0.6; cursor: not-allowed; }
+.lfb-checkText { min-width: 0; }
+.lfb-checkTitle { display: block; font-size: 13px; font-weight: 540; line-height: 1.5; }
+.lfb-checkHint { display: block; margin-top: 2px; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.6; }
 .lfb-pathPick { display: flex; align-items: stretch; gap: 8px; }
 .lfb-pathPick .lfb-input { flex: 1 1 auto; }
 .lfb-pathPick .lfb-btn { flex: none; height: 40px; padding: 0 11px; }
@@ -542,6 +556,7 @@ window.__ModuleLoader__.load({
 
     function AddFolderDialog({ tx, submitting, onCancel, onSubmit, pickDirectory }) {
       const [folderPath, setFolderPath] = useState('');
+      const [toRoot, setToRoot] = useState(false);
       const [picking, setPicking] = useState(false);
       const [error, setError] = useState(null);
 
@@ -569,7 +584,7 @@ window.__ModuleLoader__.load({
         }
         setError(null);
         try {
-          await onSubmit(value);
+          await onSubmit(value, toRoot);
         } catch (caught) {
           setError(errorMessage(caught) || tx('requestFailed'));
         }
@@ -598,6 +613,20 @@ window.__ModuleLoader__.load({
                 'aria-describedby': error ? 'lfb-dialog-error' : undefined,
               }),
               h(Button, { variant: 'secondary', loading: picking, onClick: () => { void choose(); }, disabled: submitting, 'aria-label': picking ? tx('choosing') : tx('chooseFolder') }, picking ? tx('choosing') : tx('chooseFolder')),
+            ),
+          ),
+          h('label', { className: 'lfb-check', htmlFor: 'lfb-folder-root' },
+            h('input', {
+              id: 'lfb-folder-root',
+              className: 'lfb-checkInput',
+              type: 'checkbox',
+              checked: toRoot,
+              onChange: (event) => setToRoot(event.target.checked),
+              disabled: submitting || picking,
+            }),
+            h('span', { className: 'lfb-checkText' },
+              h('span', { className: 'lfb-checkTitle' }, tx('syncToRoot')),
+              h('span', { className: 'lfb-checkHint' }, tx('syncToRootHint')),
             ),
           ),
           error ? h('p', { className: 'lfb-inlineError', id: 'lfb-dialog-error', role: 'alert' }, error) : null,
@@ -934,14 +963,14 @@ window.__ModuleLoader__.load({
         }
       }
 
-      async function handleAddFolder(repoId, path) {
+      async function handleAddFolder(repoId, path, rootMode) {
         if (busyRef.current) return;
         busyRef.current = true;
         setBusy('addingFolder');
         setNotice(null);
         setToast(null);
         try {
-          const next = await call('addFolder', { repoId, path });
+          const next = await call('addFolder', { repoId, path, root: rootMode === true });
           setState(next);
           const repo = next && Array.isArray(next.repos) ? next.repos.find((item) => item.id === repoId) : null;
           const added = repo && Array.isArray(repo.folders) && repo.folders.length
@@ -1223,7 +1252,8 @@ window.__ModuleLoader__.load({
                     h('div', { className: 'lfb-folderMain' },
                       h('div', { className: 'lfb-folderName' },
                         h('span', { className: 'lfb-folderNameText' }, folder.name),
-                        h('span', { className: 'lfb-target' }, tx('folderTarget', { target: folder.target })),
+                        h('span', { className: 'lfb-target' + (folder.root === true ? ' is-root' : '') },
+                          folder.root === true ? tx('folderTargetRoot') : tx('folderTarget', { target: folder.target })),
                       ),
                       h('div', { className: 'lfb-path', title: folder.path, dir: 'ltr' }, folder.path),
                       current ? h('div', {
@@ -1292,7 +1322,7 @@ window.__ModuleLoader__.load({
           submitting: busy === 'addingFolder',
           onCancel: closeDialog,
           pickDirectory,
-          onSubmit: (path) => handleAddFolder(dialog.repoId, path),
+          onSubmit: (path, root) => handleAddFolder(dialog.repoId, path, root),
         }));
       } else if (dialog && dialog.kind === 'removeRepo') {
         dialogs.push(h(ConfirmDialog, {
