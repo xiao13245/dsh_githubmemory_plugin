@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Local file backup",
+    "description": "Back up selected local folders to GitHub through a disposable temporary repository that is deleted after the remote commit is confirmed."
+  }
+}

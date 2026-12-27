@@ -1,0 +1,4 @@
+- insert:
+    - id: dsh_githubmemory_plugin
+      name: dsh_githubmemory_plugin
+      config: {}
