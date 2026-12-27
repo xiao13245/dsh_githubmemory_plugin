@@ -1,9 +1,9 @@
 {
   "name": "dsh_githubmemory_plugin",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": false,
   "type": "module",
-  "description": "Back up mapped local folders to GitHub through disposable Git clones.",
+  "description": "Create GitHub backup repositories and back up mapped local folders through disposable Git clones.",
   "license": "MIT",
   "exports": {
     ".": "./index.js",

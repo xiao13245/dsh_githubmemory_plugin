@@ -14,6 +14,7 @@ window.__ModuleLoader__.load({
       panelDesc: '把选定的本地文件夹备份到 GitHub。每次备份都在临时仓库里完成，用完即删。',
       backupAll: '备份全部',
       addRepo: '添加仓库',
+      createRepo: '新建仓库',
       addFolder: '添加文件夹',
       backupRepo: '立即备份',
       removeRepo: '移除仓库',
@@ -45,6 +46,23 @@ window.__ModuleLoader__.load({
       urlRequired: '请先粘贴 GitHub 仓库链接。',
       addRepoSubmit: '添加仓库',
       adding: '正在验证…',
+      createRepoTitle: '新建 GitHub 仓库',
+      createRepoDesc: '输入名称，插件会用本机 Git 已登录的 GitHub 账号创建仓库，并直接加入备份列表。',
+      repoNameLabel: '仓库名称',
+      repoNamePlaceholder: 'my-backup',
+      repoNameHint: '只能包含字母、数字、点、短横线和下划线，最多 100 个字符。',
+      repoNameRequired: '请先输入仓库名称。',
+      repoOwnerLabel: '用于创建的 GitHub 账号',
+      repoOwnerPlaceholder: '选择 GitHub 账号…',
+      repoOwnerLoading: '正在读取本机 Git 登录账号…',
+      repoOwnerSole: '将使用本机 Git 登录的账号 @{account}。',
+      repoOwnerNone: '未读取到 Git Credential Manager 账号列表，将尝试使用系统默认 Git 凭据。',
+      repoOwnerLoadFailed: '无法读取 GitHub 账号列表：{message}',
+      repoOwnerRequired: '请选择用于创建仓库的 GitHub 账号。',
+      repoPublicLabel: '公开仓库',
+      repoPublicHint: '不勾选时创建为私有仓库。公开仓库中的文件任何人都能看到。',
+      createRepoSubmit: '创建并添加',
+      creatingRepo: '正在创建…',
       addFolderTitle: '添加本地文件夹',
       addFolderDesc: '选择要备份的本地文件夹，或粘贴它的绝对路径。添加后只会在备份时读取它。',
       folderPathLabel: '文件夹绝对路径',
@@ -95,6 +113,7 @@ window.__ModuleLoader__.load({
       backupPartial: '已备份 {success} 个仓库，{failed} 个仓库备份失败。',
       backupFailedTitle: '{failed} 个仓库备份失败。',
       repoAdded: '已添加仓库“{name}”。',
+      repoCreated: '已创建并添加仓库“{name}”。',
       folderAdded: '已添加“{name}”的备份映射。',
       folderRemoved: '已停止备份“{name}”。下次备份该仓库时会更新远端快照。',
       repoRemoved: '已移除仓库“{name}”，本地文件和 GitHub 仓库都未改动。',
@@ -110,6 +129,7 @@ window.__ModuleLoader__.load({
       panelDesc: 'Back up selected local folders to GitHub. Every backup runs in a disposable temporary clone.',
       backupAll: 'Back up all',
       addRepo: 'Add repository',
+      createRepo: 'New repository',
       addFolder: 'Add folder',
       backupRepo: 'Back up now',
       removeRepo: 'Remove repository',
@@ -141,6 +161,23 @@ window.__ModuleLoader__.load({
       urlRequired: 'Paste a GitHub repository URL first.',
       addRepoSubmit: 'Add repository',
       adding: 'Verifying…',
+      createRepoTitle: 'Create a GitHub repository',
+      createRepoDesc: 'Enter a name. The plugin creates the repository with the GitHub account signed in to Git on this machine and adds it to the backup list.',
+      repoNameLabel: 'Repository name',
+      repoNamePlaceholder: 'my-backup',
+      repoNameHint: 'Use letters, numbers, dots, hyphens and underscores. Maximum 100 characters.',
+      repoNameRequired: 'Enter a repository name first.',
+      repoOwnerLabel: 'GitHub account for this repository',
+      repoOwnerPlaceholder: 'Choose a GitHub account…',
+      repoOwnerLoading: 'Reading Git sign-in accounts on this machine…',
+      repoOwnerSole: 'Will use the account signed in to Git on this machine: @{account}.',
+      repoOwnerNone: 'No Git Credential Manager account list was found. The system default Git credential will be tried.',
+      repoOwnerLoadFailed: 'Could not read the GitHub account list: {message}',
+      repoOwnerRequired: 'Choose the GitHub account to create this repository under.',
+      repoPublicLabel: 'Public repository',
+      repoPublicHint: 'Leave unchecked to create a private repository. Anyone can see files in a public repository.',
+      createRepoSubmit: 'Create and add',
+      creatingRepo: 'Creating…',
       addFolderTitle: 'Add local folder',
       addFolderDesc: 'Choose the local folder to back up, or paste its absolute path. It is only read when a backup runs.',
       folderPathLabel: 'Absolute folder path',
@@ -191,6 +228,7 @@ window.__ModuleLoader__.load({
       backupPartial: '{success} repositories backed up; {failed} failed.',
       backupFailedTitle: '{failed} repositories failed to back up.',
       repoAdded: 'Repository “{name}” added.',
+      repoCreated: 'Repository “{name}” created and added.',
       folderAdded: '“{name}” is now mapped for backup.',
       folderRemoved: '“{name}” is no longer backed up. The remote snapshot changes on the next backup of this repository.',
       repoRemoved: 'Repository “{name}” was removed. Local files and the GitHub repository were not changed.',
@@ -321,7 +359,7 @@ window.__ModuleLoader__.load({
 .lfb-emptyTitle { margin: 0; font-size: clamp(19px, 2vw, 22px); font-weight: 600; line-height: 1.35; letter-spacing: -0.015em; }
 .lfb-emptyBody { margin: 9px 0 0; max-width: 54ch; color: var(--dsw-alias-label-secondary); font-size: 13.5px; line-height: 1.7; }
 .lfb-emptyNote { margin: 12px 0 0; max-width: 62ch; color: var(--dsw-alias-label-secondary); font-size: 12.5px; line-height: 1.65; }
-.lfb-emptyAction { margin-top: 18px; }
+.lfb-emptyActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 .lfb-footnote { margin: 24px 0 0; padding-top: 14px; border-top: 1px solid var(--dsw-alias-border-l1); color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.65; }
 
 .lfb-dialog { box-sizing: border-box; width: min(480px, calc(100vw - 32px)); max-height: min(86vh, 680px); margin: auto; padding: 0; overflow: auto; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-2); border: 1px solid var(--dsw-alias-border-l2); border-radius: 16px; box-shadow: 0 24px 64px color-mix(in srgb, var(--dsw-alias-label-primary) 20%, transparent); }
@@ -335,6 +373,9 @@ window.__ModuleLoader__.load({
 .lfb-field { margin-top: 18px; }
 .lfb-label { display: block; margin-bottom: 6px; color: var(--dsw-alias-label-primary); font-size: 12.5px; font-weight: 540; line-height: 1.5; }
 .lfb-input { display: block; width: 100%; height: 40px; min-width: 0; padding: 0 11px; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; font: inherit; font-size: 13px; line-height: 1.4; outline: none; transition: border-color 150ms ease, box-shadow 150ms ease; }
+.lfb-select { padding-right: 8px; }
+.lfb-fieldHint { margin: 5px 0 0; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.lfb-fieldHint--error { color: var(--dsw-alias-state-error-primary); }
 .lfb-input::placeholder { color: var(--dsw-alias-label-secondary); opacity: 0.78; }
 .lfb-input:focus { border-color: var(--dsw-alias-brand-primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary) 24%, transparent); }
 .lfb-input:disabled { opacity: 0.6; cursor: not-allowed; }
@@ -549,6 +590,134 @@ window.__ModuleLoader__.load({
           h('div', { className: 'lfb-dialogActions' },
             h(Button, { variant: 'ghost', onClick: onCancel, disabled: submitting }, tx('cancel')),
             h(Button, { variant: 'primary', type: 'submit', loading: submitting }, submitting ? tx('adding') : tx('addRepoSubmit')),
+          ),
+        ),
+      );
+    }
+
+    function CreateRepoDialog({ tx, submitting, onCancel, onSubmit, call }) {
+      const [name, setName] = useState('');
+      const [isPrivate, setIsPrivate] = useState(true);
+      const [accounts, setAccounts] = useState(null);
+      const [account, setAccount] = useState('');
+      const [accountError, setAccountError] = useState(null);
+      const [error, setError] = useState(null);
+
+      useEffect(() => {
+        let alive = true;
+        (async () => {
+          try {
+            const result = await call('getGitHubAccounts');
+            if (!alive) return;
+            const list = result && Array.isArray(result.accounts)
+              ? result.accounts.filter((item) => typeof item === 'string')
+              : [];
+            setAccounts(list);
+            if (list.length === 1) setAccount(list[0]);
+          } catch (caught) {
+            if (!alive) return;
+            setAccounts([]);
+            setAccountError(errorMessage(caught) || tx('requestFailed'));
+          }
+        })();
+        return () => { alive = false; };
+      }, [call, tx]);
+
+      async function submit(event) {
+        event.preventDefault();
+        if (submitting) return;
+        const value = name.trim();
+        if (!value) {
+          setError(tx('repoNameRequired'));
+          return;
+        }
+        if (accounts && accounts.length > 1 && !account) {
+          setError(tx('repoOwnerRequired'));
+          return;
+        }
+        setError(null);
+        try {
+          await onSubmit({ name: value, private: isPrivate, account });
+        } catch (caught) {
+          setError(errorMessage(caught) || tx('requestFailed'));
+        }
+      }
+
+      const loadingAccounts = accounts === null;
+      const chooseAccount = accounts && accounts.length > 1;
+      return h(Modal, { labelledBy: 'lfb-create-repo-title', locked: submitting, onRequestClose: onCancel },
+        h('form', { className: 'lfb-form', onSubmit: submit, noValidate: true },
+          h('h2', { className: 'lfb-dialogTitle', id: 'lfb-create-repo-title' }, tx('createRepoTitle')),
+          h('p', { className: 'lfb-dialogDesc' }, tx('createRepoDesc')),
+          h('div', { className: 'lfb-field' },
+            h('label', { className: 'lfb-label', htmlFor: 'lfb-new-repo-name' }, tx('repoNameLabel')),
+            h('input', {
+              id: 'lfb-new-repo-name',
+              className: 'lfb-input',
+              type: 'text',
+              value: name,
+              placeholder: tx('repoNamePlaceholder'),
+              onChange: (event) => setName(event.target.value),
+              autoFocus: true,
+              autoCapitalize: 'none',
+              autoCorrect: 'off',
+              spellCheck: false,
+              disabled: submitting,
+              'aria-invalid': error ? 'true' : undefined,
+              'aria-describedby': error ? 'lfb-create-repo-error' : 'lfb-new-repo-hint',
+            }),
+            h('p', { className: 'lfb-fieldHint', id: 'lfb-new-repo-hint' }, tx('repoNameHint')),
+          ),
+          h('div', { className: 'lfb-field' },
+            chooseAccount
+              ? h(React.Fragment, null,
+                h('label', { className: 'lfb-label', htmlFor: 'lfb-repo-account' }, tx('repoOwnerLabel')),
+                h('select', {
+                  id: 'lfb-repo-account',
+                  className: 'lfb-input lfb-select',
+                  value: account,
+                  onChange: (event) => setAccount(event.target.value),
+                  disabled: submitting,
+                },
+                  h('option', { value: '' }, tx('repoOwnerPlaceholder')),
+                  accounts.map((item) => h('option', { key: item, value: item }, '@' + item)),
+                ),
+              )
+              : h('div', null,
+                  h('span', { className: 'lfb-label' }, tx('repoOwnerLabel')),
+                  loadingAccounts
+                    ? h('p', { className: 'lfb-fieldHint', role: 'status' }, tx('repoOwnerLoading'))
+                    : accounts.length === 1
+                      ? h('p', { className: 'lfb-fieldHint' }, tx('repoOwnerSole', { account: accounts[0] }))
+                      : h('p', { className: 'lfb-fieldHint' }, tx('repoOwnerNone')),
+                ),
+            accountError
+              ? h('p', { className: 'lfb-fieldHint lfb-fieldHint--error', role: 'alert' }, tx('repoOwnerLoadFailed', { message: accountError }))
+              : null,
+          ),
+          h('label', { className: 'lfb-check', htmlFor: 'lfb-new-repo-public' },
+            h('input', {
+              id: 'lfb-new-repo-public',
+              className: 'lfb-checkInput',
+              type: 'checkbox',
+              checked: !isPrivate,
+              onChange: (event) => setIsPrivate(!event.target.checked),
+              disabled: submitting,
+            }),
+            h('span', { className: 'lfb-checkText' },
+              h('span', { className: 'lfb-checkTitle' }, tx('repoPublicLabel')),
+              h('span', { className: 'lfb-checkHint' }, tx('repoPublicHint')),
+            ),
+          ),
+          error ? h('p', { className: 'lfb-inlineError', id: 'lfb-create-repo-error', role: 'alert' }, error) : null,
+          h('div', { className: 'lfb-dialogActions' },
+            h(Button, { variant: 'ghost', onClick: onCancel, disabled: submitting }, tx('cancel')),
+            h(Button, {
+              variant: 'primary',
+              type: 'submit',
+              loading: submitting,
+              disabled: loadingAccounts || (accounts && accounts.length > 1 && !account),
+            }, submitting ? tx('creatingRepo') : tx('createRepoSubmit')),
           ),
         ),
       );
@@ -963,6 +1132,23 @@ window.__ModuleLoader__.load({
         }
       }
 
+      async function handleCreateRepo({ name, private: isPrivate, account }) {
+        if (busyRef.current) return;
+        busyRef.current = true;
+        setBusy('creatingRepo');
+        setNotice(null);
+        setToast(null);
+        try {
+          const result = await call('createRepo', { name, private: isPrivate, account });
+          setState(result.state);
+          setNotice({ kind: 'success', title: tx('repoCreated', { name: result.repo ? result.repo.name : name }) });
+          setDialog(null);
+        } finally {
+          busyRef.current = false;
+          setBusy(null);
+        }
+      }
+
       async function handleAddFolder(repoId, path, rootMode) {
         if (busyRef.current) return;
         busyRef.current = true;
@@ -1173,6 +1359,11 @@ window.__ModuleLoader__.load({
             disabled: locked,
           }, h(PlusGlyph, { size: 12 }), tx('addRepo')),
           h(Button, {
+            variant: 'secondary',
+            onClick: () => openDialog({ kind: 'createRepo' }),
+            disabled: locked,
+          }, h(PlusGlyph, { size: 12 }), tx('createRepo')),
+          h(Button, {
             variant: 'primary',
             loading: busy === 'backup',
             onClick: () => { void backupRepos(allTargets, true); },
@@ -1203,12 +1394,17 @@ window.__ModuleLoader__.load({
             h('h2', { className: 'lfb-emptyTitle', id: 'lfb-empty-title' }, tx('emptyTitle')),
             h('p', { className: 'lfb-emptyBody' }, tx('emptyBody')),
             h('p', { className: 'lfb-emptyNote' }, tx('emptyNote')),
-            h('div', { className: 'lfb-emptyAction' },
+            h('div', { className: 'lfb-emptyActions' },
               h(Button, {
                 variant: 'primary',
                 onClick: () => openDialog({ kind: 'addRepo' }),
                 disabled: locked,
               }, h(PlusGlyph, { size: 13 }), tx('addRepo')),
+              h(Button, {
+                variant: 'secondary',
+                onClick: () => openDialog({ kind: 'createRepo' }),
+                disabled: locked,
+              }, h(PlusGlyph, { size: 13 }), tx('createRepo')),
             ),
           ),
         );
@@ -1307,7 +1503,16 @@ window.__ModuleLoader__.load({
       }
 
       const dialogs = [];
-      if (dialog && dialog.kind === 'addRepo') {
+      if (dialog && dialog.kind === 'createRepo') {
+        dialogs.push(h(CreateRepoDialog, {
+          key: 'create-repo',
+          tx,
+          call,
+          submitting: busy === 'creatingRepo',
+          onCancel: closeDialog,
+          onSubmit: handleCreateRepo,
+        }));
+      } else if (dialog && dialog.kind === 'addRepo') {
         dialogs.push(h(AddRepoDialog, {
           key: 'add-repo',
           tx,
@@ -1418,7 +1623,7 @@ window.__ModuleLoader__.load({
 
         const payloadMethods = new Set([
           'addRepo', 'removeRepo', 'addFolder', 'removeFolder', 'backupRepo',
-          'startBackup', 'acknowledgeBackupJob',
+          'startBackup', 'acknowledgeBackupJob', 'createRepo',
         ]);
 
         async function call(method, args = {}) {

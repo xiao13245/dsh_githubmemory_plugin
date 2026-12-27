@@ -5,7 +5,7 @@ import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { BackupService, GITHUB_MAX_FILE_SIZE, GITHUB_PUSH_BATCH_BYTES, GIT_NETWORK_TIMEOUT, REMOTE_METHOD_NAMES, gitCommandName, parseGitHubUrl, pickGitHubCredentialAccount } from '../lib/service.js'
+import { BackupService, GITHUB_MAX_FILE_SIZE, GITHUB_PUSH_BATCH_BYTES, GIT_NETWORK_TIMEOUT, REMOTE_METHOD_NAMES, gitCommandName, normalizeGitHubAccountNames, parseGitHubUrl, pickGitHubCredentialAccount, validateGitHubRepoName } from '../lib/service.js'
 
 function git(args, options = {}) {
   return execFileSync('git', args, { encoding: 'utf8', ...options })
@@ -102,6 +102,17 @@ async function waitForJob(service, timeoutMs = 30000) {
   }
 }
 
+function fakeJsonResponse(status, data) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    async text() {
+      if (data === undefined) return ''
+      return typeof data === 'string' ? data : JSON.stringify(data)
+    },
+  }
+}
+
 test('GitHub URL parsing normalizes accepted forms and rejects credential-bearing or extra-path URLs', () => {
   assert.deepEqual(parseGitHubUrl('https://github.com/Owner/My.Repo/'), {
     url: 'https://github.com/Owner/My.Repo.git',
@@ -116,9 +127,9 @@ test('GitHub URL parsing normalizes accepted forms and rejects credential-bearin
   for (const invalid of [
     '',
     'https://gitlab.com/owner/repo',
-    'https://fixture-user@github.com/owner/repo',
+    'https://token@github.com/owner/repo',
     'https://github.com/owner/repo/tree/main',
-    'https://github.com/owner/repo?tab=readme',
+    'https://github.com/owner/repo?token=secret',
     'https://github.com/owner',
     'https://github.com/owner/.git',
     'file:///C:/owner/repo.git',
@@ -970,4 +981,143 @@ test('root mode is exclusive, must be the only mapping, and can be switched afte
   await fs.writeFile(stateFile, JSON.stringify(stored), 'utf8')
   await assert.rejects(service.backupRepo({ repoId }), /根目录模式只能包含一个文件夹/)
   assert.deepEqual(branchNames(remote.bare), [])
+})
+
+test('GitHub account listing is normalized before it is shown or used', async (t) => {
+  assert.deepEqual(normalizeGitHubAccountNames([' alice ', 'not a login', 'alice', 'bob', '-bad']), ['alice', 'bob'])
+  assert.deepEqual(pickGitHubCredentialAccount([' alice ', 'not a login', 'alice'], 'someone-else'), 'alice')
+  const root = await makeTempDir(t, 'lfb-test-accounts-')
+  const service = setupService(root)
+  service._runGit = async (args) => {
+    assert.deepEqual(args, ['credential-manager', 'github', 'list', '--no-ui'])
+    return { stdout: 'alice\nnot a login\nbob\nalice\n', stderr: '' }
+  }
+  assert.deepEqual(await service.getGitHubAccounts(), { accounts: ['alice', 'bob'] })
+  assert.deepEqual(service._githubAccountsCache.accounts, ['alice', 'bob'])
+})
+
+test('createRepo creates a private repository with the sole stored account and never stores the token', async (t) => {
+  const root = await makeTempDir(t, 'lfb-test-create-repo-')
+  const service = setupService(root)
+  const tokenAccounts = []
+  const requests = []
+  service._githubAccounts = async () => ['alice']
+  service._githubToken = async (account) => {
+    tokenAccounts.push(account)
+    return { token: 'ghp_test_secret_token', username: account }
+  }
+  service.fetchImpl = async (url, options) => {
+    requests.push({ url, options })
+    return fakeJsonResponse(201, {
+      full_name: 'alice/my-backup',
+      clone_url: 'https://github.com/alice/my-backup.git',
+      default_branch: 'main',
+      private: true,
+    })
+  }
+
+  const result = await service.createRepo({ name: 'my-backup' })
+  assert.deepEqual(tokenAccounts, ['alice'])
+  assert.equal(requests.length, 1)
+  assert.equal(requests[0].url, 'https://api.github.com/user/repos')
+  assert.equal(requests[0].options.method, 'POST')
+  assert.equal(requests[0].options.headers.Authorization, 'Bearer ghp_test_secret_token')
+  assert.equal(requests[0].options.headers.Accept, 'application/vnd.github+json')
+  assert.equal(requests[0].options.headers['X-GitHub-Api-Version'], '2022-11-28')
+  assert.equal(requests[0].options.headers['Content-Type'], 'application/json')
+  assert.deepEqual(JSON.parse(requests[0].options.body), {
+    name: 'my-backup',
+    private: true,
+    auto_init: false,
+    description: 'Backup repository created by DSH Local File Backup',
+  })
+  assert.equal(result.repo.name, 'alice/my-backup')
+  assert.equal(result.repo.url, 'https://github.com/alice/my-backup.git')
+  assert.equal(result.repo.branch, 'main')
+  assert.deepEqual(result.repo.folders, [])
+  assert.equal(result.repo.lastBackup, null)
+  assert.equal(result.state.repos.length, 1)
+
+  const rawState = await fs.readFile(path.join(root, 'data', 'state.json'), 'utf8')
+  assert.equal(rawState.includes('ghp_test_secret_token'), false)
+  assert.deepEqual(JSON.parse(rawState), result.state)
+  assert.deepEqual(await service.listState(), result.state)
+})
+
+test('createRepo requires an account choice for multiple accounts and maps GitHub API failures clearly', async (t) => {
+  const root = await makeTempDir(t, 'lfb-test-create-repo-errors-')
+  const service = setupService(root)
+  service._githubAccounts = async () => ['alice', 'bob']
+  let tokenCalls = 0
+  let fetchCalls = 0
+  service._githubToken = async (account) => {
+    tokenCalls += 1
+    return { token: 'ghp_error_test_token', username: account }
+  }
+  service.fetchImpl = async () => {
+    fetchCalls += 1
+    return fakeJsonResponse(201, {
+      full_name: 'bob/public-notes',
+      clone_url: 'https://github.com/bob/public-notes.git',
+      default_branch: 'main',
+    })
+  }
+
+  await assert.rejects(service.createRepo({ name: 'demo' }), /检测到多个 GitHub 账号/)
+  await assert.rejects(service.createRepo({ name: 'demo', account: 'carol' }), /不在本机已登录的账号列表/)
+  await assert.rejects(service.createRepo({ name: 'bad/name', account: 'alice' }), /仓库名称无效/)
+  await assert.rejects(service.createRepo({ name: '', account: 'alice' }), /请输入新仓库的名称/)
+  assert.equal(validateGitHubRepoName(' demo.repo '), 'demo.repo')
+  assert.throws(() => validateGitHubRepoName('a'.repeat(101)), /最多 100 个字符/)
+  assert.equal(tokenCalls, 0)
+  assert.equal(fetchCalls, 0)
+
+  const created = await service.createRepo({ name: 'public-notes', private: false, account: 'bob' })
+  assert.equal(tokenCalls, 1)
+  assert.equal(fetchCalls, 1)
+  assert.equal(created.repo.name, 'bob/public-notes')
+  assert.equal(created.state.repos.length, 1)
+
+  service.fetchImpl = async () => fakeJsonResponse(422, {
+    message: 'Repository creation failed.',
+    errors: [{ message: 'name already exists on this account' }],
+  })
+  await assert.rejects(
+    service.createRepo({ name: 'public-notes', account: 'bob' }),
+    error => error.message.includes('name already exists on this account'),
+  )
+  service.fetchImpl = async () => fakeJsonResponse(403, { message: 'Resource not accessible' })
+  await assert.rejects(service.createRepo({ name: 'another', account: 'bob' }), /没有创建仓库的权限/)
+  service.fetchImpl = async () => fakeJsonResponse(401, { message: 'Bad credentials' })
+  await assert.rejects(service.createRepo({ name: 'another', account: 'bob' }), /凭据无效或已过期/)
+  assert.equal((await service.listState()).repos.length, 1)
+})
+
+test('GitHub token retrieval uses credential fill stdin and keeps failures free of secrets', async (t) => {
+  const root = await makeTempDir(t, 'lfb-test-credential-fill-')
+  const service = setupService(root)
+  let received = null
+  service._runGit = async (args, options) => {
+    assert.deepEqual(args, ['credential', 'fill'])
+    received = options
+    return {
+      stdout: 'protocol=https\nhost=github.com\nusername=alice\npassword=one-time-secret\n\n',
+      stderr: '',
+    }
+  }
+  assert.deepEqual(await service._githubToken('alice'), { token: 'one-time-secret', username: 'alice' })
+  assert.equal(received.input, 'protocol=https\nhost=github.com\nusername=alice\n\n')
+  assert.equal(received.timeout, 60000)
+
+  service._runGit = async () => {
+    const error = new Error('failed')
+    error.stderr = 'fatal: could not read Username'
+    error.stdout = 'password=never-print-this\n'
+    throw error
+  }
+  await assert.rejects(service._githubToken('alice'), (error) => {
+    assert.match(error.message, /无法读取 GitHub 登录凭据/)
+    assert.equal(error.message.includes('never-print-this'), false)
+    return true
+  })
 })
